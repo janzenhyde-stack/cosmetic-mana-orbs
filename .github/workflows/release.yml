@@ -1,0 +1,69 @@
+name: Build and Release
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - name: Windows
+            os: windows-latest
+            target: Win64
+          - name: iOS
+            os: macos-latest
+            target: iOS
+    name: ${{ matrix.config.name }}
+    runs-on: ${{ matrix.config.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the mod
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          combine: true
+          target: ${{ matrix.config.target }}
+
+  package:
+    name: Package and release
+    runs-on: ubuntu-latest
+    needs: ["build"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: geode-sdk/build-geode-mod/combine@main
+        id: build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Build Output
+          path: ${{ steps.build.outputs.build-output }}
+
+      # A new version number in mod.json becomes a new release. Its notes come from changelog.md.
+      - name: Release a new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTPUT: ${{ steps.build.outputs.build-output }}
+        run: |
+          VERSION=$(jq -r .version mod.json)
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            echo "$VERSION is already released"
+            exit 0
+          fi
+          {
+            echo 'Download `kathy.cosmetic-orbs.geode` below. The same file works on Windows and iOS.'
+            echo 'Needs Geometry Dash 2.2091 and Geode 6.1.0 or newer.'
+            echo
+            echo '## Changes'
+            awk -v v="# $VERSION" '$0 == v { on = 1; next } /^# / { on = 0 } on' changelog.md
+          } > notes.md
+          gh release create "$VERSION" "$OUTPUT/kathy.cosmetic-orbs.geode" \
+            --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md --latest
