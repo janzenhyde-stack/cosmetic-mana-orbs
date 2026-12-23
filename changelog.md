@@ -1,3 +1,6 @@
+# v1.5.1
+- Fixed the download being packed in a way the iOS launcher can't open
+
 # v1.5.0
 - Works on iPhone and iPad (new, not tested on a real device yet)
 - Colored orbs now glow inside and out, like the normal ones
