@@ -4,7 +4,7 @@
 
 <p align="center">
   The mana orb animation, on every new best and every completion. Even on unrated levels.<br>
-  <b>Geometry Dash 2.2091 · Windows · Geode 6.1.0+</b>
+  <b>Geometry Dash 2.2091 · Windows and iOS · Geode 6.1.0+</b>
 </p>
 
 <p align="center"><a href="../../releases/latest"><b>⬇ Download the latest version</b></a></p>
@@ -17,12 +17,17 @@
 - **New bests:** orbs fly when you beat your best percent, even if you don't finish the level
 - **Completions:** orbs, stars (or moons) and diamonds on the end screen, rated or unrated
 - **Orb Studio:** an orb button on every level page, including your own created levels
+  - **Live orb:** shows your color, size and speed as you change them. Click it for a preview
   - **Rewards:** pick the amounts for that level, up to 9,999,999, with presets, Random, Copy and Paste
   - **Style:** orb color, size, speed, an extra sound, x10 jackpots, and orb bursts in the middle of a level
-  - **Stats:** everything the mod has shown you so far, plus a rank
+  - **Stats:** everything the mod has shown you so far, plus a rank with a progress bar
 - **Stays out of the way:** if the game is already giving you real orbs, those are shown as they are
 
 ## Install
+
+The same file works on both.
+
+### Windows
 
 1. Install [Geode](https://geode-sdk.org/install) 6.1.0 or newer and start the game once.
 2. Close the game.
@@ -31,7 +36,18 @@
    On Steam: right-click Geometry Dash > Manage > Browse local files, then open `geode\mods`.
 5. Start the game, and check that "Cosmetic Mana Orbs" is enabled in the Geode menu.
 
-To uninstall, delete the file.
+### iPhone and iPad
+
+New in v1.5.0, and not tested on a real device yet. Please [report](../../issues) anything odd.
+
+1. Install the [Geode iOS launcher](https://github.com/geode-sdk/ios-launcher/blob/main/INSTALL.md). You need the full version of Geometry Dash.
+2. Download `kathy.cosmetic-orbs.geode` from the [latest release](../../releases/latest).
+3. In the Files app, share the file and open it with Geode. Or put it in the launcher's `game/geode/mods` folder yourself.
+4. Start the game from the launcher.
+
+The launcher can't import mod files this way in Enterprise Mode.
+
+To uninstall on either one, delete the file or use the Geode menu.
 
 ## Choosing amounts
 
@@ -73,7 +89,7 @@ hooks the first part. It only changes the number passed to the second, and only 
 
 ## Build it yourself
 
-With the [Geode CLI](https://docs.geode-sdk.org/getting-started/geode-cli) and SDK 6.1.0 installed:
+Every change here is built for Windows and iOS by GitHub. To build it on your computer, with the [Geode CLI](https://docs.geode-sdk.org/getting-started/geode-cli) and SDK 6.1.0 installed:
 
 ```
 geode build

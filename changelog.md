@@ -1,3 +1,13 @@
+# v1.5.0
+- Works on iPhone and iPad (new, not tested on a real device yet)
+- Colored orbs now glow inside and out, like the normal ones
+
+# v1.4.0
+- Orb colors no longer use a custom shader, which is what we think crashed the game
+- All new Orb Studio: a live orb that shows your style, color swatches, + and - buttons, and a rank bar
+- New "Surprise Me" button for a random look
+- Turning a reward off with 0 now always saves
+
 # v1.3.1
 - Aimed at the freeze and crash when opening the orb menu
 - Style and Stats tabs now load when you first open them
