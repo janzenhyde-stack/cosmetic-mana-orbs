@@ -317,26 +317,32 @@ class $modify(CosmeticRewardLayer, CurrencyRewardLayer) {
 
         if (!styled) return true;
         if (pick(Option::Color) != 0 && m_orbsLabel && m_orbsSprite) {
-            // The icon normally pulses between two blues.
-            auto const color = chosen(Option::Color).color;
-            if (auto shader = tintShader()) {
-                m_orbsSprite->setShaderProgram(shader);
-                m_orbsSprite->stopAllActions();
-                m_orbsSprite->setColor(color);
-                m_orbsLabel->setColor(color);
+            if (auto sheet = art::orbs()) {
+                m_orbsSprite->stopAllActions();  // it normally pulses between two blues
+                m_orbsSprite->setColor({ 255, 255, 255 });
+                art::recolor(m_orbsSprite, sheet, pick(Option::Color));
+                m_orbsLabel->setColor(chosen(Option::Color).color);
             }
         }
         if (auto sound = extraSound()) FMODAudioEngine::sharedEngine()->playEffect(sound);
         return true;
     }
 
-    static ccColor3B rainbow(int index, int count) {
-        auto const hue = 360.f * index / std::max(count, 1);
-        auto channel = [hue](float offset) {
-            float const k = std::fmod(offset + hue / 60.f, 6.f);
-            return static_cast<GLubyte>(255.f * (1.f - .75f * std::clamp(std::min(k, 4.f - k), 0.f, 1.f)));
-        };
-        return { channel(5.f), channel(3.f), channel(1.f) };
+    // The game draws its orbs in one batch that can only hold its own picture. Orbs with another
+    // color move to a plain node at the same spot. The game keeps steering them as before.
+    CCNode* coloredOrbs() {
+        if (auto node = this->getChildByID("colored-orbs"_spr)) return node;
+        auto node = CCNode::create();
+        node->setID("colored-orbs"_spr);
+        node->setPosition(m_orbBatchNode->getPosition());
+        this->addChild(node, m_orbBatchNode->getZOrder());
+        return node;
+    }
+
+    static void colorTrail(CCParticleSystem* trail, ccColor3B color) {
+        // Called directly instead of through the class table, so the game's own version always runs.
+        trail->CCParticleSystem::setStartColor({ color.r / 255.f, color.g / 255.f, color.b / 255.f, 1.f });
+        trail->CCParticleSystem::setEndColor({ color.r / 400.f, color.g / 400.f, color.b / 400.f, 1.f });
     }
 
     void createObjectsFull(CurrencySpriteType type, int count, CCSprite* sprite, CCPoint position, float time) {
@@ -350,30 +356,25 @@ class $modify(CosmeticRewardLayer, CurrencyRewardLayer) {
 
         int const extra = count - drawn;
         bool const styled = styleApplies();
-        bool colored = styled && type == CurrencySpriteType::Orb && pick(Option::Color) != 0;
         bool const resized = styled && pick(Option::Size) != info(Option::Size).fallback;
-        if (colored) {
-            // Orbs are drawn together through one batch, so the shader goes on that.
-            auto shader = m_orbBatchNode ? tintShader() : nullptr;
-            if (shader) m_orbBatchNode->setShaderProgram(shader);
-            colored = shader != nullptr;
-        }
-        if (extra == 0 && !colored && !resized) return;
+        auto sheet = styled && type == CurrencySpriteType::Orb && pick(Option::Color) != 0 && m_orbBatchNode
+            ? art::texture("flying.png"_spr) : nullptr;
+        if (extra == 0 && !sheet && !resized) return;
 
-        auto const& color = chosen(Option::Color);
+        auto home = sheet ? this->coloredOrbs() : nullptr;
         for (int i = 0; i < made; ++i) {
-            auto object = static_cast<CurrencySprite*>(m_objects->objectAtIndex(before + i));
+            // Kept alive while it moves from one parent to the other.
+            Ref<CurrencySprite> object = static_cast<CurrencySprite*>(m_objects->objectAtIndex(before + i));
             object->m_count += extra / made + (i < extra % made ? 1 : 0);
-            if (resized) object->setScale(object->getScale() * chosen(Option::Size).value);
-            if (colored) {
-                auto const tint = color.value == RAINBOW ? rainbow(i, made) : color.color;
-                object->setColor(tint);
-                if (object->m_burstSprite) object->m_burstSprite->setColor(tint);
-                if (object->m_particleSystem) {
-                    object->m_particleSystem->setStartColor({ tint.r / 255.f, tint.g / 255.f, tint.b / 255.f, 1.f });
-                    object->m_particleSystem->setEndColor({ tint.r / 400.f, tint.g / 400.f, tint.b / 400.f, 1.f });
-                }
+            if (sheet) {
+                int const cell = orbCell(i);
+                object->removeFromParentAndCleanup(false);
+                art::recolor(object, sheet, cell);
+                art::setBloom(object, cell);
+                home->addChild(object);
+                if (object->m_particleSystem) colorTrail(object->m_particleSystem, cellColor(cell));
             }
+            if (resized) object->setScale(object->getScale() * chosen(Option::Size).value);
         }
     }
 };

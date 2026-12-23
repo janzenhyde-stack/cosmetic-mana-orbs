@@ -12,6 +12,12 @@ using namespace geode::prelude;
 
 // How much each level shows. Nothing in here changes the player's real totals.
 namespace orbs {
+    // Mod::setSavedValue skips a 0 when nothing was saved under that name yet, but here a saved 0
+    // (off) and nothing at all (automatic) mean different things.
+    inline void save(std::string const& key, int64_t value) {
+        Mod::get()->getSaveContainer()[key] = value;
+    }
+
 
     // Share of a level's orbs that is paid out as progress; the rest is for completing it.
     constexpr float PROGRESS_SHARE = 0.8f;
@@ -46,7 +52,7 @@ namespace orbs {
     }
 
     inline void setCustomAmount(GJGameLevel* level, Amount which, int amount) {
-        Mod::get()->setSavedValue<int64_t>(saveKey(level, which), std::clamp(amount, -1, MAX_AMOUNT));
+        save(saveKey(level, which), std::clamp(amount, -1, MAX_AMOUNT));
     }
 
     // The automatic value: what a rated level is worth, or the unrated setting.

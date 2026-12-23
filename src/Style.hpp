@@ -1,8 +1,7 @@
 #pragma once
 
 #include "Amounts.hpp"
-
-#include <Windows.h>
+#include "Art.hpp"
 
 #include <cstdlib>
 
@@ -16,8 +15,6 @@ namespace orbs {
 
     enum class Option { Color, Size, Speed, Sound, Jackpot, Milestones };
     constexpr size_t OPTION_COUNT = 6;
-
-    constexpr float RAINBOW = 1.f;
 
     struct OptionInfo {
         char const* key;
@@ -37,7 +34,7 @@ namespace orbs {
                 { "Green", 0.f, { 90, 255, 90 } },
                 { "Purple", 0.f, { 180, 100, 255 } },
                 { "White", 0.f, { 255, 255, 255 } },
-                { "Rainbow", RAINBOW, { 255, 170, 255 } },
+                { "Rainbow", 0.f, { 255, 170, 255 } },
             }, 0 },
             { "style/size", "Orb Size", { { "Tiny", .6f }, { "Normal", 1.f }, { "Big", 1.5f }, { "Giant", 2.2f } }, 1 },
             { "style/speed", "Speed", { { "Slow", 1.6f }, { "Normal", 1.f }, { "Fast", .6f } }, 1 },
@@ -80,62 +77,17 @@ namespace orbs {
         int const count = static_cast<int>(info(option).choices.size());
         value = ((value % count) + count) % count;
         picks()[static_cast<size_t>(option)] = value;
-        Mod::get()->setSavedValue<int64_t>(info(option).key, value);
+        save(info(option).key, value);
     }
 
-    // The orb art is already blue, so plain tinting would only darken it. This shader drops the
-    // original hue first, which makes every color come out bright. Null if it can't be built.
-    inline CCGLProgram* buildTintShader() {
-        constexpr auto fragment = R"(
-#ifdef GL_ES
-precision lowp float;
-#endif
-varying vec4 v_fragmentColor;
-varying vec2 v_texCoord;
-uniform sampler2D CC_Texture0;
-void main() {
-    vec4 pixel = texture2D(CC_Texture0, v_texCoord);
-    float light = max(pixel.r, max(pixel.g, pixel.b));
-    gl_FragColor = vec4(light, light, light, pixel.a) * v_fragmentColor;
-}
-)";
-        // Geode looks this constructor up by name when it is used, so make sure it is there.
-        static bool const available = GetProcAddress(
-            reinterpret_cast<HMODULE>(base::getCocos()), "??0CCGLProgram@cocos2d@@QEAA@XZ"
-        ) != nullptr;
-        if (!available) return nullptr;
-
-        auto program = new CCGLProgram();
-        program->autorelease();
-        if (!program->initWithVertexShaderByteArray(ccPositionTextureColor_vert, fragment)) {
-            log::warn("Orb color shader failed, using the classic color");
-            return nullptr;
-        }
-        program->addAttribute(kCCAttributeNamePosition, kCCVertexAttrib_Position);
-        program->addAttribute(kCCAttributeNameColor, kCCVertexAttrib_Color);
-        program->addAttribute(kCCAttributeNameTexCoord, kCCVertexAttrib_TexCoords);
-        if (!program->link()) {
-            log::warn("Orb color shader failed to link, using the classic color");
-            return nullptr;
-        }
-        program->updateUniforms();
-        return program;
+    // Part of the orb picture to use for the orb with this number.
+    inline int orbCell(int index) {
+        int const color = pick(Option::Color);
+        return color == art::RAINBOW_CELL ? art::RAINBOW_ORDER[index % art::RAINBOW_ORDER.size()] : color;
     }
 
-    // Built the first time a color other than Classic is drawn, then kept until the game closes.
-    // Compiling is slow, so it must never happen every time something opens.
-    inline CCGLProgram* tintShader() {
-        static CCGLProgram* shared = nullptr;
-        static bool failed = false;
-        // Changing the graphics options throws away everything on the graphics card.
-        if (shared && !glIsProgram(shared->getProgram())) shared = nullptr;
-        if (!shared && !failed) {
-            log::info("Building the orb color shader");
-            shared = buildTintShader();
-            if (shared) shared->retain();
-            else failed = true;
-        }
-        return shared;
+    inline ccColor3B cellColor(int cell) {
+        return info(Option::Color).choices[cell].color;
     }
 
     inline char const* extraSound() {
@@ -181,12 +133,12 @@ void main() {
     }
 
     inline void addStat(Stat stat, int64_t amount) {
-        if (amount > 0) Mod::get()->setSavedValue<int64_t>(statKey(stat), getStat(stat) + amount);
+        if (amount > 0) save(statKey(stat), getStat(stat) + amount);
     }
 
     inline void recordOrbs(int64_t amount) {
         addStat(Stat::Orbs, amount);
-        if (amount > getStat(Stat::Biggest)) Mod::get()->setSavedValue<int64_t>(statKey(Stat::Biggest), amount);
+        if (amount > getStat(Stat::Biggest)) save(statKey(Stat::Biggest), amount);
     }
 
     struct Rank {
@@ -194,16 +146,17 @@ void main() {
         int64_t from;
     };
 
-    inline Rank const& rankFor(int64_t orbs) {
-        static constexpr std::array ranks {
-            Rank { "Orb Rookie", 0 }, Rank { "Orb Collector", 1'000 }, Rank { "Orb Hoarder", 10'000 },
-            Rank { "Orb Tycoon", 100'000 }, Rank { "Orb Legend", 1'000'000 }, Rank { "Orb God", 100'000'000 },
-        };
-        auto best = &ranks[0];
-        for (auto const& rank : ranks) {
-            if (orbs >= rank.from) best = &rank;
+    constexpr std::array RANKS {
+        Rank { "Orb Rookie", 0 }, Rank { "Orb Collector", 1'000 }, Rank { "Orb Hoarder", 10'000 },
+        Rank { "Orb Tycoon", 100'000 }, Rank { "Orb Legend", 1'000'000 }, Rank { "Orb God", 100'000'000 },
+    };
+
+    inline size_t rankFor(int64_t orbs) {
+        size_t best = 0;
+        for (size_t i = 0; i < RANKS.size(); ++i) {
+            if (orbs >= RANKS[i].from) best = i;
         }
-        return *best;
+        return best;
     }
 
     // True while the menu creates a preview, so it gets the style as well.
